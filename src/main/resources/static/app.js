@@ -1,0 +1,261 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const csrf = document.querySelector('meta[name=csrf]').content;
+const metrics = {PULSE:'Пульс, уд/мин',SYS:'Верхнее давление, мм рт. ст.',DIA:'Нижнее давление, мм рт. ст.',GLUCOSE:'Глюкоза, ммоль/л'};
+const catalog = {'Яблоко':[52,0.3,0.2,13.8],'Гречка варёная':[110,4.2,1.1,21.3],'Овсяные хлопья':[370,13,7,62],'Йогурт натуральный':[61,3.5,3.3,4.7]};
+const fmt = n => Number(n).toLocaleString('ru-RU',{maximumFractionDigits:1});
+const showTime = s => s.replace('T',' ').slice(0,16);
+const facts = a => fmt(a[0])+' ккал · Б '+fmt(a[1])+' г · Ж '+fmt(a[2])+' г · У '+fmt(a[3])+' г';
+const total = rows => rows.reduce((a,r)=>a.map((v,i)=>v+r.data.totals[i]),[0,0,0,0]);
+const outside = d => (d.low!=null && d.value<d.low) || (d.high!=null && d.value>d.high);
+function node(tag,text){const el=document.createElement(tag);el.textContent=text;return el;}
+function today(d=new Date()){return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
+function formatDate(value){
+    const [date,clock]=value.split('T');
+    return date.split('-').reverse().join('.')+(clock?' '+clock.slice(0,5):'');
+}
+function parseDateField(field){
+    const match=/^(\d{2})\.(\d{2})\.(\d{4})(?: (\d{2}):(\d{2}))?$/.exec(field.value);
+    if(!match || Boolean(match[4])!==(field.dataset.date==='datetime'))return null;
+    const [,d,m,y,h,min]=match,iso=y+'-'+m+'-'+d;
+    const parsed=new Date(iso+'T12:00Z');
+    if(!Number.isFinite(parsed.valueOf()) || parsed.toISOString().slice(0,10)!==iso || Number(h)>23 || Number(min)>59)return null;
+    return iso+(h?'T'+h+':'+min:'');
+}
+for(const field of document.querySelectorAll('[data-date]')){
+    field.oninput=()=>field.setCustomValidity(parseDateField(field)?'':'Введите дату в формате '+field.placeholder);
+    field.form.addEventListener('formdata',e=>e.formData.set(field.name,parseDateField(field)||''));
+}
+function defaults(form){
+    if(form.id==='mealForm')form.elements.clock.value=today().slice(11);
+    for(const input of form.querySelectorAll('[data-date]')){
+        input.value=formatDate(input.dataset.date==='date'?today().slice(0,10):today()); input.setCustomValidity('');
+    }
+}
+async function request(path,method='GET',body){
+    const headers={'X-CSRF-TOKEN':csrf};
+    if(body && !(body instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(body);}
+    const res=await fetch('/api/'+path,{method,headers,body});
+    if(res.redirected){location.reload();throw Error('Требуется вход');}
+    if(!res.ok && path.startsWith('providers/')){
+        const messages={429:'Слишком много запросов. Повторите через минуту.',422:'Не удалось определить состав. Уточните блюдо и массу.',503:'GigaChat недоступен. Проверьте настройку GIGACHAT_AUTH_KEY на сервере.'};
+        throw Error(messages[res.status] || 'Сервис не ответил. Проверьте подключение и настройки API или заполните данные вручную.');
+    }
+    if(!res.ok) throw Error('Запрос отклонён ('+res.status+'). Проверь поля, диапазон и размер файла.');
+    return res.headers.get('content-type')?.includes('application/json') ? res.json() : null;
+}
+function handle(task){return async event=>{try{await task(event);}catch(error){$('status').textContent=error.message;}};}
+function card(container,title,detail){
+    const box=document.createElement('article');
+    box.append(node('strong',title),node('p',detail));container.append(box);return box;
+}
+function action(box,text,task){
+    const button=node('button',text);button.type='button';button.onclick=handle(task);box.append(button);
+}
+function edit(form,id,values){
+    form.dataset.id=id;
+    for(const [key,value] of Object.entries(values)){
+        const field=form.elements.namedItem(key);
+        if(field && field.type!=='file'){field.value=field.dataset.date?formatDate(value):value??'';field.setCustomValidity('');}
+    }
+    if(form.id==='mealForm')preview();form.scrollIntoView({block:'center'});form.querySelector('input').focus();
+}
+function clearForm(form){form.reset();delete form.dataset.id;defaults(form);if(form.id==='mealForm')preview();}
+function controls(box,path,row,form,values){
+    if(form)action(box,'Изменить',()=>edit(form,row.id,values));
+    action(box,'Удалить',async()=>{
+        if(!confirm('Удалить запись?'))return;
+        await request(path+'/'+row.id,'DELETE');
+        if(form?.dataset.id===row.id)clearForm(form);
+        await refresh();
+    });
+}
+let readings=[], chart, reportCharts=[];
+function draw(canvas,items,metric){
+    const data=items.map(r=>r.data).filter(d=>d.metric===metric).sort((a,b)=>a.time.localeCompare(b.time));
+    return new Chart(canvas,{type:'line',data:{datasets:[{label:metrics[metric],data:data.map(d=>({x:new Date(d.time).getTime(),y:d.value})),
+        borderColor:'#16705a',pointRadius:5,pointBackgroundColor:data.map(d=>outside(d)?'#b34126':'#16705a')}]},
+        options:{animation:false,maintainAspectRatio:false,scales:{x:{type:'linear',ticks:{maxTicksLimit:5,callback:n=>new Date(n).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}}},
+        plugins:{tooltip:{callbacks:{title:items=>showTime(data[items[0].dataIndex].time)}}}}});
+}
+function redraw(){chart?.destroy();chart=draw($('chart'),readings,$('series').value);}
+function empty(container){if(!container.children.length)container.append(node('p','Записей пока нет.'));}
+async function notices(){
+    const items=await request('reminders/notices');
+    $('notices').replaceChildren(...items.map(d=>node('p',showTime(d.time)+' · '+d.medicine+' · '+d.delivery)));
+    empty($('notices'));
+}
+async function refresh(){
+    const [visits,measurements,meals,reminders]=await Promise.all(['visits','measurements','meals','reminders'].map(p=>request(p)));
+    readings=measurements;
+    ['visits','measurements','meals','reminders'].forEach(id=>$(id).replaceChildren());
+    for(const r of visits.sort((a,b)=>b.data.date.localeCompare(a.data.date))){
+        const d=r.data,b=card($('visits'),d.date+' · '+d.doctor,d.note);
+        if(d.attached){const link=node('a','Скачать PDF');link.href='/api/visits/'+r.id+'/pdf';b.append(link);}
+        controls(b,'visits',r,$('visitForm'),d);
+    }
+    for(const r of reminders){
+        const d=r.data,b=card($('reminders'),d.medicine,d.time.slice(0,5)+' · '+d.zone+' · '+d.start+' — '+d.end);
+        controls(b,'reminders',r);
+    }
+    for(const r of measurements.sort((a,b)=>b.data.time.localeCompare(a.data.time))){
+        const d=r.data,b=card($('measurements'),metrics[d.metric]+' · '+fmt(d.value),
+            [showTime(d.time),d.context,outside(d)?'За заданным диапазоном':''].filter(Boolean).join(' · '));
+        controls(b,'measurements',r,$('measureForm'),d);
+    }
+    foodRows=meals;
+    renderDay();
+    ['visits','measurements','reminders'].forEach(id=>empty($(id)));
+    if(!$('monitor').hidden)redraw();
+    await notices();
+    $('summary').replaceChildren();$('print').hidden=true;invalidateAI();
+}
+function onSave(id,path,body){
+    const f=$(id);
+    f.onsubmit=handle(async event=>{
+        event.preventDefault();
+        const data=new FormData(f),payload=body(data);
+        await request(path+(f.dataset.id?'?id='+f.dataset.id:''),'POST',payload);
+        clearForm(f);await refresh();$('status').textContent='Запись сохранена.';
+    });
+    if(id!=='reminderForm')action(f,'Очистить',()=>clearForm(f));
+}
+const obj = form => Object.fromEntries(form);
+function numbers(values,names){for(const name of names)values[name]=values[name]===''?null:Number(values[name]);return values;}
+onSave('visitForm','visits',f=>f);
+onSave('measureForm','measurements',f=>numbers(obj(f),['value','low','high']));
+onSave('mealForm','meals',f=>{
+    const values=obj(f);
+    values.time=day+'T'+values.clock;
+    delete values.clock;
+    return numbers(values,['grams','kcal','protein','fat','carbs']);
+});
+onSave('reminderForm','reminders',f=>({...obj(f),zone:Intl.DateTimeFormat().resolvedOptions().timeZone}));
+for(const [key,label] of Object.entries(metrics)){
+    $('series').add(new Option(label,key));$('measureForm').elements.metric.add(new Option(label,key));
+}
+for(const name of Object.keys(catalog))$('catalog').append(new Option(name,name));
+$('mealForm').elements.food.onchange=e=>{
+    const values=catalog[e.target.value];if(values)$('mealForm').elements.source.value='Справочник';if(values)['kcal','protein','fat','carbs'].forEach((key,i)=>$('mealForm').elements[key].value=values[i]);preview();
+};
+$('series').onchange=redraw;
+for(const button of document.querySelectorAll('[data-tab]'))button.onclick=()=>{
+    for(const s of document.querySelectorAll('main section'))s.hidden=s.id!==button.dataset.tab;
+    for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b===button?'page':'false');
+    $('status').textContent='';if(button.dataset.tab==='monitor')redraw();
+};
+$('reportForm').onsubmit=handle(async event=>{
+    event.preventDefault();
+    const params=new URLSearchParams(new FormData(event.target));
+    const data=await request('report?'+params),out=$('summary');
+    reportCharts.forEach(c=>c.destroy());reportCharts=[];out.replaceChildren();
+    out.append(node('h2',params.get('from')+' — '+params.get('to')));
+    const group=(title,rows,render)=>{
+        out.append(node('h3',title));if(!rows.length)out.append(node('p','Нет записей за период.'));
+        for(const r of rows){
+            const line=node('p',render(r.data));
+            if(title==='Визиты'){
+                const toggle=document.createElement('input');
+                toggle.type='checkbox';toggle.checked=true;toggle.className='include';
+                toggle.setAttribute('aria-label','Включить визит в печатную сводку');
+                toggle.onchange=()=>line.classList.toggle('omit',!toggle.checked);
+                line.prepend(toggle);
+            }
+            out.append(line);
+        }
+    };
+    group('Визиты',data.visits,d=>d.date+' · '+d.doctor+' · '+d.note);
+    group('Расписание лекарств',data.medicines,d=>d.medicine+' · '+d.time+' · '+d.zone);
+    group('Измерения',data.measurements,d=>showTime(d.time)+' · '+metrics[d.metric]+' · '+fmt(d.value)+(outside(d)?' · За диапазоном':'')+' '+(d.context||''));
+    for(const metric of new Set(data.measurements.map(r=>r.data.metric))){
+        const plot=document.createElement('div'),canvas=document.createElement('canvas');
+        plot.className='plot';plot.append(canvas);out.append(plot);reportCharts.push(draw(canvas,data.measurements,metric));
+    }
+    group('Приёмы пищи',data.meals,d=>showTime(d.portion.time)+' · '+d.portion.food+' · '+fmt(d.portion.grams)+' г · '+facts(d.totals));
+    if(data.meals.length)out.append(node('strong','Всего за период · '+facts(total(data.meals))));
+    invalidateAI(); reportPeriod=params.toString(); $('aiBox').hidden=false; $('print').hidden=false;
+});
+$('print').onclick=()=>window.print();
+let day=today().slice(0,10),foodRows=[],reportPeriod='',aiVersion=0;
+const nutrients=['kcal','protein','fat','carbs'];
+function preview(){
+    const f=$('mealForm').elements;
+    $('portionPreview').textContent=nutrients.every(k=>f[k].value!=='') && +f.grams.value>0
+        ? (f.source.value?f.source.value+' · ':'')+'На порцию: '+facts(nutrients.map(k=>+f[k].value*f.grams.value/100)) : '';
+}
+$('mealForm').addEventListener('input',preview);
+function renderDay(){
+    const date=new Date(day+'T12:00');
+    $('dayLabel').textContent=date.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
+    const items=foodRows.filter(r=>r.data.portion.time.startsWith(day)).sort((a,b)=>a.data.portion.time.localeCompare(b.data.portion.time));
+    const sums=total(items);
+    $('nutritionTotals').replaceChildren(...['Энергия','Белки','Жиры','Углеводы'].map((name,i)=>{
+        const cell=node('div','');cell.append(node('small',name),node('strong',fmt(sums[i])+(i?' г':' ккал')));return cell;
+    }));
+    const out=$('meals');out.replaceChildren();
+    if(!items.length){out.append(node('p','За этот день пока нет приёмов пищи.'));return;}
+    const table=node('table',''),head=table.createTHead().insertRow(),body=table.createTBody();
+    for(const text of ['Время','Блюдо','Порция','Ккал','Б, г','Ж, г','У, г','Действия'])head.append(node('th',text));
+    for(const row of items){
+        const d=row.data.portion,tr=body.insertRow();
+        for(const value of [d.time.slice(11,16),d.food,fmt(d.grams)+' г',...row.data.totals.map(fmt)])tr.insertCell().textContent=value;
+        if(d.source)tr.cells[1].append(node('small',d.source));
+        controls(tr.insertCell(),'meals',row,$('mealForm'),{...d,clock:d.time.slice(11,16)});
+    }
+    out.append(table);
+}
+function changeDay(offset){
+    const value=offset===0?new Date():new Date(day+'T12:00');
+    value.setDate(value.getDate()+offset);
+    day=today(value).slice(0,10);clearForm($('mealForm'));renderDay();
+}
+$('prevDay').onclick=()=>changeDay(-1);$('nextDay').onclick=()=>changeDay(1);$('goToday').onclick=()=>changeDay(0);
+for(const btn of document.querySelectorAll('[data-mode]'))btn.onclick=()=>{
+    for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b===btn));
+    $('searchBox').hidden=btn.dataset.mode!=='search';$('describeBox').hidden=btn.dataset.mode!=='describe';
+};
+document.querySelector('[data-mode]').click();
+function applyFood(food,source){
+    const form=$('mealForm');
+    for(const key of ['food','grams',...nutrients])form.elements[key].value=food[key];
+    form.elements.source.value=source;preview();form.elements.grams.focus();
+}
+async function busy(button,output,task){
+    button.disabled=true;output.textContent='Загрузка…';
+    try{await task();}catch(e){output.textContent=e.message;}finally{button.disabled=false;}
+}
+$('searchBox').onsubmit=async e=>{
+    e.preventDefault();const out=$('matches');
+    await busy(e.submitter,out,async()=>{
+        const foods=await request('providers/products?q='+encodeURIComponent($('query').value.trim()));
+        out.textContent=foods.length?'':'Продукт с полным КБЖУ не найден. Можно ввести данные с этикетки.';
+        for(const food of foods)action(out,food.food+' · '+fmt(food.kcal)+' ккал / 100 г',()=>applyFood(food,'Open Food Facts'));
+    });
+};
+$('describeBox').onsubmit=async e=>{
+    e.preventDefault();const out=$('estimateStatus');
+    await busy(e.submitter,out,async()=>{
+        const estimate=await request('providers/estimate','POST',{text:$('description').value});
+        applyFood(estimate,'Оценка GigaChat');out.textContent='Черновик готов. Проверьте значения в форме.';
+    });
+};
+function invalidateAI(){aiVersion++;reportPeriod='';$('aiBox').hidden=true;$('aiText').textContent='';}
+$('reportForm').addEventListener('input',invalidateAI);
+for(const b of document.querySelectorAll('[data-days]'))b.onclick=()=>{
+    const f=$('reportForm'),start=new Date();
+    start.setDate(start.getDate()-Number(b.dataset.days)+1);
+    f.elements.from.value=formatDate(today(start).slice(0,10));f.elements.to.value=formatDate(today().slice(0,10));
+    for(const input of f.querySelectorAll('[data-date]'))input.setCustomValidity('');
+    f.requestSubmit();
+};
+$('aiSummary').onclick=async()=>{
+    const version=aiVersion,button=$('aiSummary');button.disabled=true;$('aiText').textContent='Подготовка обзора…';
+    try{const answer=await request('providers/summary?'+reportPeriod,'POST');if(version===aiVersion)$('aiText').textContent=answer.text;}
+    catch(e){if(version===aiVersion)$('aiText').textContent=e.message;}finally{button.disabled=false;}
+};
+document.querySelectorAll('section form').forEach(defaults);
+const monthAgo=new Date();monthAgo.setDate(monthAgo.getDate()-30);
+$('reportForm').elements.from.value=formatDate(today(monthAgo).slice(0,10));
+document.querySelector('[data-tab=food]').click();
+handle(refresh)();
+setInterval(handle(notices),15000);

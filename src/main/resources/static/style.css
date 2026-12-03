@@ -1,0 +1,43 @@
+:root{--ink:#202c28;--green:#204d3d;--paper:#fbfaf7;--line:#d8d9cf;--muted:#54665c;--pale:#eaf0e6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header,nav,main{max-width:1080px;margin:auto;padding:16px clamp(16px,4vw,48px)}
+header{display:flex;align-items:center;justify-content:space-between;padding-top:24px}
+.brand{font-family:Georgia,serif;font-size:24px;letter-spacing:-.04em;color:var(--green)}
+.brand::before{content:'✳';margin-right:10px;font-size:23px}
+nav,.modes,.presets,.daybar,.daybar>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav{border-bottom:1px solid var(--line);padding-top:0;padding-bottom:0;gap:20px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);border-radius:5px;padding:8px 13px;background:var(--paper);cursor:pointer}
+button:hover{background:#e2e8de}button:disabled{opacity:.55;cursor:wait}
+nav button{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 0}
+nav [aria-current=page]{border-color:var(--green);font-weight:650;color:var(--green)}
+main{padding-bottom:72px}h1,h2,h3{line-height:1.15}
+h1{font:normal clamp(36px,6vw,58px)/1.12 Georgia,serif;letter-spacing:-.055em;margin:28px 0}
+h2{font:normal 27px/1.2 Georgia,serif;margin:30px 0 15px}
+.daybar{justify-content:space-between;border-top:1px solid var(--line);padding:14px 0}
+.daybar strong{text-transform:capitalize;font-weight:600}.daybar button{padding:5px 11px}
+#nutritionTotals{background:var(--green);color:white;display:grid;grid-template-columns:repeat(4,1fr);padding:20px 8px;border-radius:6px}
+#nutritionTotals div{padding:0 clamp(8px,2vw,24px);border-left:1px solid #6c8979}#nutritionTotals div:first-child{border:0}
+#nutritionTotals small,#nutritionTotals strong,td small{display:block}
+#nutritionTotals small{color:#d8e6d8}#nutritionTotals strong{font:normal clamp(19px,3vw,34px)/1.4 Georgia,serif}
+#meals{overflow-x:auto;border-block:1px solid var(--line)}#meals>p{color:var(--muted);margin:18px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{text-align:left;padding:10px 7px;vertical-align:middle}th{font-weight:600;color:var(--muted);background:#f0f1eb}tbody tr+tr{border-top:1px solid var(--line)}
+td small{color:var(--muted);font-size:11px}td button,article button{border:0;color:var(--green);padding:4px 7px;font-size:13px}
+.modes button[aria-pressed=true]{background:var(--pale);border-color:#6d8576;color:var(--green)}
+section form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:end;gap:14px;padding:20px 0;border-bottom:1px solid var(--line)}
+#mealForm{grid-template-columns:repeat(4,minmax(0,1fr))}.foodname{grid-column:span 2}
+form h2,.wide{grid-column:1/-1;margin:0}form>*{min-width:0}
+label{display:grid;gap:5px;color:var(--muted);font-size:14px;font-weight:550}
+input,select,textarea{width:100%;border:1px solid #aeb8ac;border-radius:4px;background:white;padding:9px 10px}
+textarea{min-height:62px}form button:not([type=button]),#aiSummary{background:var(--green);color:white;border-color:var(--green)}
+header form button{font-size:14px}#searchBox,#describeBox{grid-template-columns:minmax(0,1fr) auto}
+#matches button{display:block;width:100%;text-align:left;border-width:0 0 1px;border-radius:0}
+#portionPreview:not(:empty),#aiBox{background:var(--pale);padding:12px 16px}
+#aiBox{margin:16px 0}article{padding:14px 0;border-bottom:1px solid var(--line)}article p{margin:4px 0}
+.plot{position:relative;min-width:0;height:250px;overflow:hidden}.plot canvas{max-width:100%}
+p{overflow-wrap:anywhere;white-space:pre-line}a{color:var(--green)}#status{color:#814622}#status:empty{display:none}
+[hidden]{display:none!important}:focus-visible{outline:3px solid #ad752c;outline-offset:2px}.include{width:auto;margin-right:8px}
+@media(max-width:620px){nav{gap:12px}nav button{font-size:14px}#mealForm,section form{grid-template-columns:repeat(2,minmax(0,1fr))}#nutritionTotals{padding:14px 3px}#nutritionTotals small{font-size:12px}th,td{padding:8px 5px}#searchBox,#describeBox{grid-template-columns:1fr}}
+@media print{header,nav,section:not(#report),#report form,.presets,#aiBox button,#aiBox small,#print,#status,.omit,.include{display:none!important}main{max-width:none;padding:0}body{background:white}.plot{break-inside:avoid;height:170px}}
