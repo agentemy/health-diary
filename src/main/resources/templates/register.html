@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Регистрация в дневнике здоровья</title><link rel="stylesheet" th:href="@{/style.css}"></head>
+<body>
+<header><div class="brand">Дневник здоровья</div></header>
+<main class="account">
+    <h1>Создать аккаунт</h1>
+    <p th:if="${error}" th:text="${error}" role="alert"></p>
+    <form method="post" th:action="@{/register}">
+        <label>Логин<input name="username" autocomplete="username" pattern="[a-zA-Z0-9._\-]{3,32}" minlength="3" maxlength="32" required><small>От 3 до 32 символов. Латинские буквы, цифры, точка, дефис и подчёркивание.</small></label>
+        <label>Пароль<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required><small>Минимум 12 символов.</small></label>
+        <button>Зарегистрироваться</button>
+    </form>
+    <p><a th:href="@{/login}">Войти в личный кабинет</a></p>
+</main>
+</body>
+</html>

@@ -36,7 +36,7 @@ async function request(path,method='GET',body){
     const headers={'X-CSRF-TOKEN':csrf};
     if(body && !(body instanceof FormData)){headers['Content-Type']='application/json';body=JSON.stringify(body);}
     const res=await fetch('/api/'+path,{method,headers,body});
-    if(res.redirected){location.reload();throw Error('Требуется вход');}
+    if(res.status===401 || res.redirected){location.reload();throw Error('Требуется вход');}
     if(!res.ok && path.startsWith('providers/')){
         const messages={429:'Слишком много запросов. Повторите через минуту.',422:'Не удалось определить состав. Уточните блюдо и массу.',503:'GigaChat недоступен. Проверьте настройку GIGACHAT_AUTH_KEY на сервере.'};
         throw Error(messages[res.status] || 'Сервис не ответил. Проверьте подключение и настройки API или заполните данные вручную.');

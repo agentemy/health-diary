@@ -26,7 +26,8 @@ public class DiaryProviders {
     private final ObjectMapper json;
     private final Monitoring monitoring;
     private final Nutrition nutrition;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
+    private final HttpClient http = HttpClient.newBuilder()
+        .version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(6)).build();
     private final String key, scope, model, agent, searchUrl, oauthUrl, chatUrl;
     private String token;
     private long expires;
@@ -35,7 +36,7 @@ public class DiaryProviders {
     public DiaryProviders(ObjectMapper json, Monitoring monitoring, Nutrition nutrition,
             @Value("${GIGACHAT_AUTH_KEY:}") String key,
             @Value("${GIGACHAT_SCOPE:GIGACHAT_API_PERS}") String scope,
-            @Value("${GIGACHAT_MODEL:GigaChat}") String model,
+            @Value("${GIGACHAT_MODEL:GigaChat-2}") String model,
             @Value("${OFF_USER_AGENT:HealthDiary/1.1 (local coursework)}") String agent,
             @Value("${diary.providers.search-url:https://world.openfoodfacts.org/cgi/search.pl}") String searchUrl,
             @Value("${diary.providers.oauth-url:https://ngw.devices.sberbank.ru:9443/api/v2/oauth}") String oauthUrl,
@@ -102,9 +103,14 @@ public class DiaryProviders {
             .header("Authorization","Basic "+key).header("RqUID",UUID.randomUUID().toString())
             .header("Accept","application/json").header("Content-Type","application/x-www-form-urlencoded")
             .POST(HttpRequest.BodyPublishers.ofString("scope="+URLEncoder.encode(scope,StandardCharsets.UTF_8))));
-        token=auth.path("access_token").asString("");
-        expires=auth.path("expires_at").asLong(0);
-        if (token.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+        String issued=auth.path("access_token").asString("");
+        long expiration=auth.path("expires_at").asLong(0);
+        // The API documentation shows Unix seconds; accept milliseconds as well.
+        if (expiration < 100_000_000_000L) expiration *= 1000;
+        if (issued.isBlank() || expiration <= System.currentTimeMillis())
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+        token=issued;
+        expires=expiration;
         return token;
     }
 

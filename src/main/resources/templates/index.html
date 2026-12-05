@@ -2,7 +2,7 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf" th:content="${_csrf.token}"><title>Дневник здоровья</title>
 <link rel="stylesheet" href="/style.css"><script defer src="/vendor/chart.umd.js"></script><script defer src="/app.js"></script></head>
-<body><header><div class="brand">Дневник здоровья</div><form method="post" th:action="@{/logout}"><button>Выйти</button></form></header>
+<body><header><div class="brand">Дневник здоровья</div><form method="post" th:action="@{/logout}"><span th:text="${login}"></span><button>Выйти</button></form></header>
 <nav aria-label="Разделы"><button data-tab="history">Медкарта</button><button data-tab="monitor">Показатели</button><button data-tab="food">Питание</button><button data-tab="report">Сводка к приёму</button></nav>
 <main><p id="status" role="status"></p><section id="history"><h1>Медицинская история</h1>
 <form id="visitForm"><h2>Запись о визите</h2><label>Дата<input name="date" type="text" data-date="date" placeholder="ДД.ММ.ГГГГ" maxlength="10" required></label><label>Специалист<input name="doctor" maxlength="160" required></label>

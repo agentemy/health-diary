@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вход в дневник здоровья</title><link rel="stylesheet" th:href="@{/style.css}"></head>
+<body>
+<header><div class="brand">Дневник здоровья</div></header>
+<main class="account">
+    <h1>Вход в личный кабинет</h1>
+    <p th:if="${param.error}" role="alert">Неверный логин или пароль.</p>
+    <p th:if="${param.logout}" role="status">Вы вышли из личного кабинета.</p>
+    <p th:if="${param.registered}" role="status">Аккаунт создан. Войдите с вашим логином и паролем.</p>
+    <form method="post" th:action="@{/login}">
+        <label>Логин<input name="username" autocomplete="username" maxlength="32" required></label>
+        <label>Пароль<input type="password" name="password" autocomplete="current-password" required></label>
+        <button>Войти</button>
+    </form>
+    <p><a th:href="@{/register}">Создать аккаунт</a></p>
+</main>
+</body>
+</html>

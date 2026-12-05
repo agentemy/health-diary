@@ -1,6 +1,8 @@
 package com.example.healthdiary.history;
 
 import com.example.healthdiary.Records;
+import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.security.Principal;
 import java.time.LocalDate;
@@ -15,7 +17,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class History {
     public record Visit(LocalDate date, String doctor, String note, boolean attached) {}
     private record Entry(Visit visit, byte[] pdf) {}
-    private final Records<Entry> entries = new Records<>();
+    private final Records<Entry> entries;
+
+    public History(JdbcTemplate db, ObjectMapper json) {
+        entries = new Records<>(db, json, "history", Entry.class);
+    }
 
     @GetMapping public List<Records.Row<Visit>> list(Principal user) {
         return entries.all(user.getName()).stream().map(r -> new Records.Row<>(r.id(), r.data().visit())).toList();
