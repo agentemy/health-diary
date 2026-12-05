@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import tools.jackson.databind.ObjectMapper;
 
 @RestController
 @EnableScheduling
@@ -24,19 +23,21 @@ public class Reminders {
     public record Schedule(@NotBlank @Size(max=150) String medicine,@NotNull LocalTime time,
         @NotNull LocalDate start,@NotNull LocalDate end,@NotBlank String zone){}
     public record Notice(String medicine, LocalDateTime time,String delivery){}
+    private final RemindersQueries queries;
     private final Records<Schedule> schedules;
     private final JdbcTemplate db;
     private final ObjectProvider<JavaMailSender> sender;
     private final String recipient;
     private final String emailOwner;
-    public Reminders(JdbcTemplate db, ObjectMapper json, ObjectProvider<JavaMailSender> sender,
+    public Reminders(JdbcTemplate db, RemindersQueries queries, ObjectProvider<JavaMailSender> sender,
             @Value("${diary.email:}") String recipient, @Value("${diary.email-owner:}") String emailOwner){
         this.db=db;
-        this.schedules=new Records<>(db,json,"reminders",Schedule.class);
+        this.queries = queries;
+        this.schedules = queries.schedules;
         this.sender=sender; this.recipient=recipient;
         this.emailOwner=emailOwner;
     }
-    @GetMapping public List<Records.Row<Schedule>> list(Principal p){return schedules.all(p.getName());}
+    @GetMapping public List<Records.Row<Schedule>> list(Principal p){return queries.list(p.getName());}
     @PostMapping public synchronized void add(Principal p,@Valid @RequestBody Schedule s){
         try { ZoneId.of(s.zone()); } catch(DateTimeException e){throw new ResponseStatusException(HttpStatus.BAD_REQUEST);}
         if(s.end().isBefore(s.start())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);

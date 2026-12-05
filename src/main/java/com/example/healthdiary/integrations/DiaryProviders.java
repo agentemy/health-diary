@@ -1,7 +1,7 @@
 package com.example.healthdiary.integrations;
 
-import com.example.healthdiary.monitoring.Monitoring;
-import com.example.healthdiary.nutrition.Nutrition;
+import com.example.healthdiary.monitoring.MonitoringQueries;
+import com.example.healthdiary.nutrition.NutritionQueries;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.net.URI;
@@ -24,8 +24,8 @@ public class DiaryProviders {
     public record Food(String food, double grams, double kcal, double protein, double fat, double carbs) {}
     public record Description(@NotBlank @Size(max=1000) String text) {}
     private final ObjectMapper json;
-    private final Monitoring monitoring;
-    private final Nutrition nutrition;
+    private final MonitoringQueries monitoring;
+    private final NutritionQueries nutrition;
     private final HttpClient http = HttpClient.newBuilder()
         .version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(6)).build();
     private final String key, scope, model, agent, searchUrl, oauthUrl, chatUrl;
@@ -33,7 +33,7 @@ public class DiaryProviders {
     private long expires;
     private final Deque<Instant> searches = new ArrayDeque<>();
 
-    public DiaryProviders(ObjectMapper json, Monitoring monitoring, Nutrition nutrition,
+    public DiaryProviders(ObjectMapper json, MonitoringQueries monitoring, NutritionQueries nutrition,
             @Value("${GIGACHAT_AUTH_KEY:}") String key,
             @Value("${GIGACHAT_SCOPE:GIGACHAT_API_PERS}") String scope,
             @Value("${GIGACHAT_MODEL:GigaChat-2}") String model,
@@ -143,18 +143,15 @@ public class DiaryProviders {
     public Map<String,String> summary(Principal user,@RequestParam LocalDate from,@RequestParam LocalDate to) {
         if (from.isAfter(to)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         var stats=new TreeMap<String,DoubleSummaryStatistics>();
-        for (var row:monitoring.list(user)) {
+        for (var row:monitoring.forPeriod(user.getName(), from, to)) {
             var m=row.data();
-            if (!m.time().toLocalDate().isBefore(from) && !m.time().toLocalDate().isAfter(to))
-                stats.computeIfAbsent(m.metric().name(),k->new DoubleSummaryStatistics()).accept(m.value());
+            stats.computeIfAbsent(m.metric().name(),k->new DoubleSummaryStatistics()).accept(m.value());
         }
         List<String> facts=new ArrayList<>();
         stats.forEach((metric,s)->facts.add(String.format(Locale.ROOT,"%s count=%d min=%.2f max=%.2f mean=%.2f",
             metric,s.getCount(),s.getMin(),s.getMax(),s.getAverage())));
         int meals=0; double[] totals=new double[4];
-        for (var row:nutrition.list(user)) {
-            var date=row.data().portion().time().toLocalDate();
-            if (date.isBefore(from) || date.isAfter(to)) continue;
+        for (var row:nutrition.forPeriod(user.getName(), from, to)) {
             meals++;
             for (int i=0;i<4;i++) totals[i]+=row.data().totals()[i];
         }
