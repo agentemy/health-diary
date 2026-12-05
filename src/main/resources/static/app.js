@@ -84,6 +84,30 @@ let seenNotices;
 let reminderAudio;
 const pendingNotices=[];
 const reminderDialog=$('reminderDialog');
+const notificationChannel=$('notificationChannel');
+const notificationChannelStatus=$('notificationChannelStatus');
+let savedNotificationChannel;
+
+function showNotificationChannel(preference){
+    savedNotificationChannel=preference.channel;
+    notificationChannel.value=preference.channel;
+    notificationChannel.options[1].disabled=!preference.emailAvailable;
+    notificationChannel.disabled=false;
+    notificationChannelStatus.textContent=preference.emailAvailable?'':'Почтовая доставка для этого аккаунта не настроена.';
+}
+
+notificationChannel.onchange=async()=>{
+    notificationChannel.disabled=true;
+    try{
+        const preference=await request('reminders/channel','PUT',{channel:notificationChannel.value});
+        showNotificationChannel(preference);
+        notificationChannelStatus.textContent='Канал доставки сохранён.';
+    }catch(error){
+        notificationChannel.value=savedNotificationChannel;
+        notificationChannel.disabled=false;
+        notificationChannelStatus.textContent=error.message;
+    }
+};
 
 function playReminderSound(){
     if(reminderAudio?.state!=='running')return;
@@ -120,6 +144,7 @@ async function notices(){
     const items=await request('reminders/notices');
     const current=new Set();
     for(const notice of items){
+        if(notice.delivery!=='В приложении')continue;
         const key=JSON.stringify([notice.time,notice.medicine,notice.delivery]);
         if(seenNotices && !seenNotices.has(key) && !current.has(key))pendingNotices.push(notice);
         current.add(key);
@@ -301,5 +326,7 @@ document.querySelectorAll('section form').forEach(defaults);
 const monthAgo=new Date();monthAgo.setDate(monthAgo.getDate()-30);
 $('reportForm').elements.from.value=formatDate(today(monthAgo).slice(0,10));
 document.querySelector('[data-tab=food]').click();
+request('reminders/channel').then(showNotificationChannel)
+    .catch(error=>{notificationChannelStatus.textContent=error.message;});
 handle(refresh)();
 setInterval(handle(notices),15000);

@@ -3,28 +3,20 @@ package com.example.healthdiary.history;
 import com.example.healthdiary.history.Reminders.Notice;
 import java.time.LocalDateTime;
 import java.util.List;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
 @Service
 class ReminderNotifications {
     private final JdbcTemplate db;
-    private final ObjectProvider<JavaMailSender> sender;
-    private final String recipient;
-    private final String emailOwner;
+    private final List<NotificationChannel> channels;
+    private final NotificationPreferences preferences;
 
-    ReminderNotifications(JdbcTemplate db, ObjectProvider<JavaMailSender> sender,
-            @Value("${diary.email:}") String recipient, @Value("${diary.email-owner:}") String emailOwner) {
+    ReminderNotifications(JdbcTemplate db, List<NotificationChannel> channels, NotificationPreferences preferences) {
         this.db = db;
-        this.sender = sender;
-        this.recipient = recipient;
-        this.emailOwner = emailOwner;
+        this.channels = channels;
+        this.preferences = preferences;
     }
 
     List<Notice> latest(String owner) {
@@ -39,17 +31,17 @@ class ReminderNotifications {
     void onReminderDue(ReminderDue event) {
         String owner = event.owner();
         var day = event.date();
+        var selected = preferences.forOwner(owner).channel();
+        var channel = channels.stream().filter(candidate -> candidate.channel() == selected)
+            .findFirst().orElseThrow();
+        String initialStatus = channel.initialStatus();
         int inserted = db.update("""
             INSERT INTO diary_notice (owner, schedule_id, due_date, medicine, shown_at, delivery)
             VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
-            """, owner, event.scheduleId(), day, event.medicine(), event.shownAt(), "В приложении");
+            """, owner, event.scheduleId(), day, event.medicine(), event.shownAt(), initialStatus);
         if (inserted == 0) return;
-        String delivery="В приложении";
-        var mail=sender.getIfAvailable();
-        if(mail!=null && !recipient.isBlank() && owner.equals(emailOwner)){
-            var msg=new SimpleMailMessage(); msg.setTo(recipient); msg.setSubject("Дневник здоровья");
-            msg.setText("Запланировано напоминание. Подробности в личном дневнике.");
-            try {mail.send(msg); delivery="Отправлено по почте";} catch(MailException e){delivery="Ошибка отправки письма";}
+        String delivery = channel.deliver(event);
+        if (!initialStatus.equals(delivery)) {
             db.update("UPDATE diary_notice SET delivery = ? WHERE owner = ? AND schedule_id = ? AND due_date = ?",
                 delivery, owner, event.scheduleId(), day);
         }

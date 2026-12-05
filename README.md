@@ -43,7 +43,7 @@ CREATE DATABASE health_diary OWNER health_diary;
 
     java -jar target/health-diary-0.0.1-SNAPSHOT.jar --spring.mail.host=localhost --spring.mail.port=1025 --diary.email=patient@example.test --diary.email-owner=patient
 
-SMTP-приёмник запускается отдельно. Параметр `diary.email-owner` задаёт логин владельца, чьи напоминания будут отправляться на указанный адрес. В дневнике отображаются последние 100 уведомлений. Отправка обозначает напоминание и не подтверждает приём лекарства.
+SMTP-приёмник запускается отдельно. Если настроены SMTP, `diary.email` и `diary.email-owner`, напоминания указанного владельца доставляются письмом. Для остальных пользователей открывается окно на сайте. Адрес отправителя можно задать через `diary.email-from`. По умолчанию используется `spring.mail.username`, если он задан. В дневнике отображаются последние 100 уведомлений со статусом доставки.
 
 ## Устройство
 

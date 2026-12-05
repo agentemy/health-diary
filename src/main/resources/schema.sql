@@ -23,3 +23,7 @@ CREATE TABLE IF NOT EXISTS diary_notice (
 );
 
 CREATE INDEX IF NOT EXISTS diary_notice_owner_time ON diary_notice (owner, shown_at DESC);
+CREATE TABLE IF NOT EXISTS diary_notification_preference (
+    owner varchar(32) PRIMARY KEY REFERENCES diary_account(username) ON DELETE CASCADE,
+    channel varchar(7) NOT NULL CHECK (channel IN ('WEBSITE', 'EMAIL'))
+);
