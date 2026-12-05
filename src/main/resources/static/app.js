@@ -80,8 +80,52 @@ function draw(canvas,items,metric){
 }
 function redraw(){chart?.destroy();chart=draw($('chart'),readings,$('series').value);}
 function empty(container){if(!container.children.length)container.append(node('p','Записей пока нет.'));}
+let seenNotices;
+let reminderAudio;
+const pendingNotices=[];
+const reminderDialog=$('reminderDialog');
+
+function playReminderSound(){
+    if(reminderAudio?.state!=='running')return;
+    const tone=reminderAudio.createOscillator();
+    const volume=reminderAudio.createGain();
+    const now=reminderAudio.currentTime;
+    tone.frequency.value=660;
+    volume.gain.setValueAtTime(0.15,now);
+    volume.gain.exponentialRampToValueAtTime(0.001,now+0.5);
+    tone.connect(volume).connect(reminderAudio.destination);
+    tone.start(now);
+    tone.stop(now+0.5);
+}
+
+$('reminderSound').addEventListener('click',handle(async()=>{
+    reminderAudio ??= new AudioContext();
+    await reminderAudio.resume();
+    playReminderSound();
+    $('reminderSound').textContent='Звук включён';
+    $('reminderSound').disabled=true;
+}));
+
+function showNextNotice(){
+    if(reminderDialog.open || !pendingNotices.length)return;
+    const notice=pendingNotices.shift();
+    $('reminderMessage').textContent=notice.medicine+' · '+showTime(notice.time);
+    reminderDialog.showModal();
+    playReminderSound();
+}
+
+reminderDialog.addEventListener('close',showNextNotice);
+
 async function notices(){
     const items=await request('reminders/notices');
+    const current=new Set();
+    for(const notice of items){
+        const key=JSON.stringify([notice.time,notice.medicine,notice.delivery]);
+        if(seenNotices && !seenNotices.has(key) && !current.has(key))pendingNotices.push(notice);
+        current.add(key);
+    }
+    seenNotices=current;
+    showNextNotice();
     $('notices').replaceChildren(...items.map(d=>node('p',showTime(d.time)+' · '+d.medicine+' · '+d.delivery)));
     empty($('notices'));
 }
