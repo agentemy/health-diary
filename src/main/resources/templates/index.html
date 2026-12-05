@@ -16,7 +16,25 @@
 <div id="reminders"></div><h3>Последние уведомления</h3><div id="notices"></div></section>
 <section id="monitor" hidden><h1>Мониторинг показателей</h1><form id="measureForm"><label>Время<input name="time" type="text" data-date="datetime" placeholder="ДД.ММ.ГГГГ ЧЧ:ММ" maxlength="16" required></label><label>Показатель<select name="metric"></select></label><label>Значение<input name="value" type="number" step="any" min="0.001" required></label>
 <label>Нижняя граница<input name="low" type="number" step="any" min="0"></label><label>Верхняя граница<input name="high" type="number" step="any" min="0"></label><label>Условия измерения<input name="context" maxlength="100" placeholder="Например, до еды"></label><button>Сохранить измерение</button></form>
-<h2>Динамика</h2><label>Показатель графика<select id="series"></select></label><div class="plot"><canvas id="chart"></canvas></div><div id="measurements"></div></section>
+<h2>Динамика</h2><label>Показатель графика<select id="series"></select></label><div class="plot"><canvas id="chart"></canvas></div><div id="measurements"></div>
+<div class="weekly-plan">
+<h2>План на неделю</h2>
+<div class="daybar"><div><button id="weekPrev" aria-label="Предыдущая неделя">←</button><strong id="weekLabel"></strong><button id="weekNext" aria-label="Следующая неделя">→</button></div><button id="weekToday">Сегодня</button></div>
+<div id="weekDays" aria-label="Дни недели"></div>
+<div id="weekEntries"></div>
+<form id="weekForm">
+<label>Событие<select name="activity" required><option value="DOCTOR">Приём у врача</option><option value="RUNNING">Бег</option><option value="GYM">Спортзал</option><option value="SWIMMING">Плавание</option><option value="OTHER">Другая тренировка</option></select></label>
+<label>Время<input name="clock" type="time" required value="12:00"></label>
+<label class="wide">Название или детали<input name="title" maxlength="80"></label>
+<div id="workoutEnergy" class="wide" hidden>
+<label>Потрачено, ккал<input name="calories" type="number" min="1" max="20000" step="1"></label>
+<label>Описание для GigaChat<input id="workoutDescription" maxlength="500" placeholder="Например, бег 3 км в среднем темпе"></label>
+<button id="estimateWorkout" type="button">Оценить расход</button>
+<output id="workoutStatus" aria-live="polite"></output>
+</div>
+<button>Сохранить событие</button><button type="button" id="resetWeekForm">Новая запись</button>
+</form>
+</div></section>
 <section id="food" hidden>
 <h1>Дневник питания</h1>
 <div class="daybar"><div><button id="prevDay" aria-label="Предыдущий день">←</button><strong id="dayLabel"></strong><button id="nextDay" aria-label="Следующий день">→</button></div><button id="goToday">Сегодня</button></div>
@@ -47,7 +65,7 @@
 <label>Энергия, ккал<input name="kcal" type="number" min="0" step="any" required></label><label>Белки, г<input name="protein" type="number" min="0" step="any" required></label><label>Жиры, г<input name="fat" type="number" min="0" step="any" required></label><label>Углеводы, г<input name="carbs" type="number" min="0" step="any" required></label><input type="hidden" name="source"><div class="wide" id="portionPreview" aria-live="polite"></div><button>Сохранить порцию</button></form></section>
 <section id="report" hidden><h1>Сводка к приёму</h1><div class="presets"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button></div><form id="reportForm"><label>С даты<input name="from" type="text" data-date="date" placeholder="ДД.ММ.ГГГГ" maxlength="10" required></label><label>По дату<input name="to" type="text" data-date="date" placeholder="ДД.ММ.ГГГГ" maxlength="10" required></label><button>Сформировать</button></form><div id="aiBox" hidden><small>GigaChat получит только числовые итоги питания и измерений за период.</small> <button id="aiSummary">Получить краткий обзор в GigaChat</button><p id="aiText" role="status"></p></div><div id="summary"></div><button id="print" hidden>Печать / PDF</button></section>
 <dialog id="reminderDialog" aria-labelledby="reminderTitle" aria-describedby="reminderMessage">
-<h2 id="reminderTitle">Напоминание о лекарстве</h2>
+<h2 id="reminderTitle">Напоминание</h2>
 <p id="reminderMessage"></p>
 <form method="dialog"><button autofocus>Закрыть</button></form>
 </dialog>

@@ -211,7 +211,8 @@ $('series').onchange=redraw;
 for(const button of document.querySelectorAll('[data-tab]'))button.onclick=()=>{
     for(const s of document.querySelectorAll('main section'))s.hidden=s.id!==button.dataset.tab;
     for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-current',b===button?'page':'false');
-    $('status').textContent='';if(button.dataset.tab==='monitor')redraw();
+    $('status').textContent='';
+    if(button.dataset.tab==='monitor'){redraw();handle(loadWeek)();}
 };
 $('reportForm').onsubmit=handle(async event=>{
     event.preventDefault();
@@ -423,6 +424,115 @@ $('aiSummary').onclick=async()=>{
     try{const answer=await request('providers/summary?'+reportPeriod,'POST');if(version===aiVersion)$('aiText').textContent=answer.text;}
     catch(e){if(version===aiVersion)$('aiText').textContent=e.message;}finally{button.disabled=false;}
 };
+const activityLabels={DOCTOR:'Приём у врача',RUNNING:'Бег',GYM:'Спортзал',SWIMMING:'Плавание',OTHER:'Другая тренировка'};
+const weekForm=$('weekForm');
+let planDay=today().slice(0,10),weekRows=[],weekRevision=0,workoutRevision=0;
+
+function offsetDate(date,offset){
+    const value=new Date(date+'T12:00');
+    value.setDate(value.getDate()+offset);
+    return today(value).slice(0,10);
+}
+function monday(date){
+    const weekday=new Date(date+'T12:00').getDay();
+    return offsetDate(date,-((weekday+6)%7));
+}
+function updateWorkoutFields(){
+    const time=planDay+'T'+weekForm.elements.clock.value;
+    $('workoutEnergy').hidden=weekForm.elements.activity.value==='DOCTOR'||time>today();
+}
+function resetWeekForm(){
+    workoutRevision++;
+    weekForm.reset();
+    delete weekForm.dataset.id;
+    $('workoutStatus').textContent='';
+    updateWorkoutFields();
+}
+function renderWeek(){
+    const start=monday(planDay),end=offsetDate(start,6);
+    $('weekLabel').textContent=formatDate(start)+' — '+formatDate(end);
+    $('weekDays').replaceChildren(...Array.from({length:7},(_,i)=>{
+        const date=offsetDate(start,i),local=new Date(date+'T12:00');
+        const button=node('button','');
+        button.type='button';
+        button.setAttribute('aria-pressed',String(date===planDay));
+        button.setAttribute('aria-label',local.toLocaleDateString('ru-RU',{dateStyle:'full'}));
+        if(date===today().slice(0,10))button.setAttribute('aria-current','date');
+        const count=weekRows.filter(row=>row.data.time.startsWith(date)).length;
+        button.append(node('small',local.toLocaleDateString('ru-RU',{weekday:'short'})),node('strong',String(local.getDate())));
+        if(count)button.append(node('small',String(count)));
+        button.onclick=()=>{planDay=date;resetWeekForm();renderWeek();};
+        return button;
+    }));
+    const entries=$('weekEntries');
+    entries.replaceChildren();
+    const rows=weekRows.filter(row=>row.data.time.startsWith(planDay)).sort((a,b)=>a.data.time.localeCompare(b.data.time));
+    if(!rows.length)entries.append(node('p','На этот день ничего не запланировано.'));
+    for(const row of rows){
+        const data=row.data;
+        const description=[activityLabels[data.activity],data.calories==null?'':fmt(data.calories)+' ккал'].filter(Boolean).join(' · ');
+        const item=card(entries,data.time.slice(11,16)+' · '+(data.title||activityLabels[data.activity]),description);
+        action(item,'Изменить',()=>{
+            resetWeekForm();
+            edit(weekForm,row.id,{...data,clock:data.time.slice(11,16)});
+            updateWorkoutFields();
+        });
+        action(item,'Удалить',async()=>{
+            if(!confirm('Удалить событие?'))return;
+            await request('weekly-plan/'+row.id,'DELETE');
+            if(weekForm.dataset.id===row.id)resetWeekForm();
+            await loadWeek();
+        });
+    }
+}
+async function loadWeek(){
+    const revision=++weekRevision;
+    const rows=await request('weekly-plan?from='+monday(planDay));
+    if(revision===weekRevision){weekRows=rows;renderWeek();}
+}
+function navigateWeek(offset){
+    planDay=offset?offsetDate(planDay,offset):today().slice(0,10);
+    weekRows=[];
+    resetWeekForm();
+    renderWeek();
+    return loadWeek();
+}
+$('weekPrev').onclick=handle(()=>navigateWeek(-7));
+$('weekNext').onclick=handle(()=>navigateWeek(7));
+$('weekToday').onclick=handle(()=>navigateWeek(0));
+$('resetWeekForm').onclick=resetWeekForm;
+weekForm.elements.activity.onchange=updateWorkoutFields;
+weekForm.elements.clock.onchange=updateWorkoutFields;
+weekForm.onsubmit=handle(async event=>{
+    event.preventDefault();
+    updateWorkoutFields();
+    const {activity,clock,title,calories}=obj(new FormData(weekForm));
+    const editing=weekForm.dataset.id;
+    const payload={activity,title,time:planDay+'T'+clock,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+        calories:!$('workoutEnergy').hidden&&calories?Number(calories):null};
+    await request('weekly-plan'+(editing?'?id='+editing:''),'POST',payload);
+    resetWeekForm();
+    await loadWeek();
+});
+$('estimateWorkout').onclick=async()=>{
+    const text=$('workoutDescription').value.trim();
+    const status=$('workoutStatus'),button=$('estimateWorkout'),revision=++workoutRevision;
+    if(!text){status.textContent='Опишите тренировку.';return;}
+    button.disabled=true;
+    status.textContent='GigaChat оценивает расход…';
+    try{
+        const {calories}=await request('weekly-plan/estimate','POST',{text});
+        if(revision===workoutRevision&&!$('workoutEnergy').hidden){
+            weekForm.elements.calories.value=calories;
+            status.textContent='Приблизительная оценка. Проверьте и сохраните запись.';
+        }
+    }catch(error){
+        if(revision===workoutRevision)status.textContent=error.message;
+    }finally{
+        button.disabled=false;
+    }
+};
+resetWeekForm();
 document.querySelectorAll('section form').forEach(defaults);
 const monthAgo=new Date();monthAgo.setDate(monthAgo.getDate()-30);
 $('reportForm').elements.from.value=formatDate(today(monthAgo).slice(0,10));
