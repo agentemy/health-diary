@@ -27,3 +27,12 @@ CREATE TABLE IF NOT EXISTS diary_notification_preference (
     owner varchar(32) PRIMARY KEY REFERENCES diary_account(username) ON DELETE CASCADE,
     channel varchar(7) NOT NULL CHECK (channel IN ('WEBSITE', 'EMAIL'))
 );
+CREATE TABLE IF NOT EXISTS diary_nutrition_goal (
+    owner varchar(32) NOT NULL REFERENCES diary_account(username) ON DELETE CASCADE,
+    goal_date date NOT NULL,
+    kcal numeric NOT NULL CHECK (kcal > 0),
+    protein numeric NOT NULL CHECK (protein >= 0),
+    fat numeric NOT NULL CHECK (fat >= 0),
+    carbs numeric NOT NULL CHECK (carbs >= 0),
+    PRIMARY KEY (owner, goal_date)
+);

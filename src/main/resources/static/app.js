@@ -247,6 +247,67 @@ $('reportForm').onsubmit=handle(async event=>{
 $('print').onclick=()=>window.print();
 let day=today().slice(0,10),foodRows=[],reportPeriod='',aiVersion=0;
 const nutrients=['kcal','protein','fat','carbs'];
+const mealTypes={BREAKFAST:'Завтрак',LUNCH:'Обед',SNACK:'Полдник',DINNER:'Ужин',UNCLASSIFIED:'Без категории'};
+const mealColors={BREAKFAST:'#c4872f',LUNCH:'#4d9269',SNACK:'#a3629c',DINNER:'#5c84bf',UNCLASSIFIED:'#89939b'};
+const goalForm=$('nutritionGoalForm');
+const adviceDialog=$('nutritionAdviceDialog');
+let dailyGoal=null, goalLoad=0;
+
+function showGoal(goal){
+    dailyGoal=goal;
+    for(const key of nutrients)goalForm.elements[key].value=goal?.[key]??'';
+    $('nutritionAdvice').disabled=!goal;
+    renderDay();
+}
+
+async function loadGoal(){
+    const revision=++goalLoad;
+    $('nutritionGoalStatus').textContent='';
+    showGoal(null);
+    try{
+        const {goal}=await request('nutrition-goals/'+day);
+        if(revision===goalLoad)showGoal(goal);
+    }catch(error){
+        if(revision===goalLoad)$('nutritionGoalStatus').textContent=error.message;
+    }
+}
+
+goalForm.onsubmit=async event=>{
+    event.preventDefault();
+    const revision=++goalLoad;
+    const button=goalForm.querySelector('button');
+    button.disabled=true;
+    $('nutritionGoalStatus').textContent='';
+    try{
+        const {goal}=await request('nutrition-goals/'+day,'PUT',numbers(obj(new FormData(goalForm)),nutrients));
+        if(revision===goalLoad){
+            showGoal(goal);
+            $('nutritionGoalStatus').textContent='Цель сохранена';
+        }
+    }catch(error){
+        if(revision===goalLoad)$('nutritionGoalStatus').textContent=error.message;
+    }finally{
+        button.disabled=false;
+    }
+};
+
+$('nutritionAdvice').onclick=async()=>{
+    const button=$('nutritionAdvice');
+    const selectedDay=day;
+    const output=$('nutritionAdviceText');
+    button.disabled=true;
+    $('nutritionAdviceDate').textContent=$('dayLabel').textContent;
+    output.textContent='Подготовка советов…';
+    adviceDialog.showModal();
+    try{
+        const {text}=await request('nutrition-goals/'+selectedDay+'/advice','POST');
+        if(day===selectedDay)output.textContent=text;
+    }catch(error){
+        if(day===selectedDay)output.textContent=error.message;
+    }finally{
+        button.disabled=!dailyGoal;
+    }
+};
 function preview(){
     const f=$('mealForm').elements;
     $('portionPreview').textContent=nutrients.every(k=>f[k].value!=='') && +f.grams.value>0
@@ -258,25 +319,65 @@ function renderDay(){
     $('dayLabel').textContent=date.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
     const items=foodRows.filter(r=>r.data.portion.time.startsWith(day)).sort((a,b)=>a.data.portion.time.localeCompare(b.data.portion.time));
     const sums=total(items);
+    const groups=Object.entries(mealTypes).map(([type,label])=>{
+        const rows=items.filter(row=>(row.data.portion.mealType||'UNCLASSIFIED')===type);
+        return {type,label,rows,totals:total(rows)};
+    });
     $('nutritionTotals').replaceChildren(...['Энергия','Белки','Жиры','Углеводы'].map((name,i)=>{
-        const cell=node('div','');cell.append(node('small',name),node('strong',fmt(sums[i])+(i?' г':' ккал')));return cell;
+        const cell=node('div',''),unit=i?' г':' ккал',target=dailyGoal?.[nutrients[i]];
+        const ring=node('span',''),center=node('span','');
+        ring.className='nutrient-ring';
+        center.className='nutrient-ring-center';
+        const scale=Math.max(target||0,sums[i]);
+        let end=0;
+        const sectors=groups.flatMap(group=>{
+            if(!group.totals[i] || !scale)return [];
+            const start=end;
+            end=Math.min(100,end+100*group.totals[i]/scale);
+            return [mealColors[group.type]+' '+start+'% '+end+'%'];
+        });
+        if(sectors.length)ring.style.background='conic-gradient('+[...sectors,'#e1e9e3 '+end+'% 100%'].join(',')+')';
+        center.append(node('strong',fmt(sums[i])),node('small',unit.trim()));
+        ring.append(center);
+        cell.append(node('small',name),ring);
+        if(dailyGoal){
+            const difference=target-sums[i];
+            cell.append(node('small','Цель '+fmt(target)+unit),
+                node('small',difference<0?'Сверх цели '+fmt(-difference)+unit:'Осталось '+fmt(difference)+unit));
+        }
+        return cell;
+    }));
+    $('nutritionLegend').replaceChildren(...groups.filter(group=>group.rows.length).map(group=>{
+        const label=node('span',group.label);
+        label.style.setProperty('--meal-color',mealColors[group.type]);
+        return label;
     }));
     const out=$('meals');out.replaceChildren();
     if(!items.length){out.append(node('p','За этот день пока нет приёмов пищи.'));return;}
+    for(const {type,label,rows,totals} of groups){
+        if(!rows.length)continue;
+        const block=node('div','');
+        block.className='meal-group';
+        block.dataset.mealType=type;
+        block.append(node('h3',label),node('p',facts(totals)),mealTable(rows));
+        out.append(block);
+    }
+}
+function mealTable(items){
     const table=node('table',''),head=table.createTHead().insertRow(),body=table.createTBody();
     for(const text of ['Время','Блюдо','Порция','Ккал','Б, г','Ж, г','У, г','Действия'])head.append(node('th',text));
     for(const row of items){
         const d=row.data.portion,tr=body.insertRow();
         for(const value of [d.time.slice(11,16),d.food,fmt(d.grams)+' г',...row.data.totals.map(fmt)])tr.insertCell().textContent=value;
         if(d.source)tr.cells[1].append(node('small',d.source));
-        controls(tr.insertCell(),'meals',row,$('mealForm'),{...d,clock:d.time.slice(11,16)});
+        controls(tr.insertCell(),'meals',row,$('mealForm'),{...d,mealType:d.mealType||'',clock:d.time.slice(11,16)});
     }
-    out.append(table);
+    return table;
 }
 function changeDay(offset){
     const value=offset===0?new Date():new Date(day+'T12:00');
     value.setDate(value.getDate()+offset);
-    day=today(value).slice(0,10);clearForm($('mealForm'));renderDay();
+    day=today(value).slice(0,10);clearForm($('mealForm'));loadGoal();
 }
 $('prevDay').onclick=()=>changeDay(-1);$('nextDay').onclick=()=>changeDay(1);$('goToday').onclick=()=>changeDay(0);
 for(const btn of document.querySelectorAll('[data-mode]'))btn.onclick=()=>{
@@ -328,5 +429,6 @@ $('reportForm').elements.from.value=formatDate(today(monthAgo).slice(0,10));
 document.querySelector('[data-tab=food]').click();
 request('reminders/channel').then(showNotificationChannel)
     .catch(error=>{notificationChannelStatus.textContent=error.message;});
+loadGoal();
 handle(refresh)();
 setInterval(handle(notices),15000);

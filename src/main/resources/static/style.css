@@ -20,6 +20,28 @@ h2{font:normal 27px/1.2 Georgia,serif;margin:30px 0 15px}
 #nutritionTotals{background:var(--green);color:white;display:grid;grid-template-columns:repeat(4,1fr);padding:20px 8px;border-radius:6px}
 #nutritionTotals div{padding:0 clamp(8px,2vw,24px);border-left:1px solid #6c8979}#nutritionTotals div:first-child{border:0}
 #nutritionTotals small,#nutritionTotals strong,td small{display:block}
+.nutrient-ring{display:grid;place-items:center;width:min(100%,108px);aspect-ratio:1;margin:8px auto;border-radius:50%;background:#e1e9e3}
+.nutrient-ring-center{display:grid;place-content:center;width:77%;aspect-ratio:1;border-radius:50%;background:var(--green);text-align:center}
+#nutritionTotals .nutrient-ring strong{font:600 clamp(13px,3vw,23px)/1.1 system-ui,sans-serif}
+#nutritionTotals .nutrient-ring small{font-size:11px}
+#nutritionTotals>div{text-align:center}
+#nutritionLegend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:10px 0}
+#nutritionLegend span{display:inline-flex;align-items:center;gap:6px;font-size:.85rem}
+#nutritionLegend span::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--meal-color)}
+.nutrition-goal{margin:14px 0}
+.nutrition-goal summary{cursor:pointer;font-weight:600}
+.meal-group{margin:12px 0;padding:12px;border-left:4px solid #87909a;border-radius:6px;overflow-x:auto}
+.meal-group h3,.meal-group p{margin:0 0 8px}
+.meal-group[data-meal-type="BREAKFAST"]{border-color:#b77a21;background:#fff7e7}
+.meal-group[data-meal-type="LUNCH"]{border-color:#40845f;background:#eef8f0}
+.meal-group[data-meal-type="SNACK"]{border-color:#9c5492;background:#fbf0f8}
+.meal-group[data-meal-type="DINNER"]{border-color:#486fa6;background:#eef4fc}
+#nutritionAdviceDialog{box-sizing:border-box;width:min(40rem,calc(100% - 2rem));max-height:85vh;border:0;border-radius:16px;padding:0;box-shadow:0 16px 48px #13291e40}
+#nutritionAdviceDialog::backdrop{background:#19332980}
+#nutritionAdviceDialog header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px;background:#eaf4eb;color:#213e2e}
+#nutritionAdviceDialog h2,#nutritionAdviceDate{margin:0}
+#nutritionAdviceDialog header form{display:block;margin:0;padding:0;background:transparent}
+#nutritionAdviceText{margin:0;padding:20px;white-space:pre-wrap;line-height:1.55}
 #nutritionTotals small{color:#d8e6d8}#nutritionTotals strong{font:normal clamp(19px,3vw,34px)/1.4 Georgia,serif}
 #meals{overflow-x:auto;border-block:1px solid var(--line)}#meals>p{color:var(--muted);margin:18px 0}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
