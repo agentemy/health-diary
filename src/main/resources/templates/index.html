@@ -13,10 +13,13 @@
 <button type="button" id="reminderSound">Включить звук напоминаний</button>
 <output id="notificationChannelStatus" aria-live="polite"></output>
 </div>
-<div id="reminders"></div><h3>Последние уведомления</h3><div id="notices"></div></section>
+<details class="record-list"><summary>Расписание приёма лекарств</summary><div id="reminders"></div></details>
+<details class="record-list"><summary>Последние уведомления</summary><div id="notices"></div></details>
+</section>
 <section id="monitor" hidden><h1>Мониторинг показателей</h1><form id="measureForm"><label>Время<input name="time" type="text" data-date="datetime" placeholder="ДД.ММ.ГГГГ ЧЧ:ММ" maxlength="16" required></label><label>Показатель<select name="metric"></select></label><label>Значение<input name="value" type="number" step="any" min="0.001" required></label>
 <label>Нижняя граница<input name="low" type="number" step="any" min="0"></label><label>Верхняя граница<input name="high" type="number" step="any" min="0"></label><label>Условия измерения<input name="context" maxlength="100" placeholder="Например, до еды"></label><button>Сохранить измерение</button></form>
-<h2>Динамика</h2><label>Показатель графика<select id="series"></select></label><div class="plot"><canvas id="chart"></canvas></div><div id="measurements"></div>
+<h2>Динамика</h2><label>Показатель графика<select id="series"></select></label><div class="plot"><canvas id="chart"></canvas></div>
+<details class="record-list"><summary>История измерений</summary><div id="measurements"></div></details>
 <div class="weekly-plan">
 <h2>План на неделю</h2>
 <div class="daybar"><div><button id="weekPrev" aria-label="Предыдущая неделя">←</button><strong id="weekLabel"></strong><button id="weekNext" aria-label="Следующая неделя">→</button></div><button id="weekToday">Сегодня</button></div>
