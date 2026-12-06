@@ -7,6 +7,8 @@ services:
       DIARY_DB_URL: jdbc:postgresql://db:5432/health_diary
       DIARY_DB_USER: health_diary
       DIARY_DB_PASSWORD: ${DIARY_DB_PASSWORD:?Set DIARY_DB_PASSWORD in .env}
+      DIARY_PRODUCT_CACHE_ENABLED: "true"
+      SPRING_DATA_REDIS_HOST: redis
     ports:
       - "127.0.0.1:${DIARY_PORT:-8080}:8080"
     volumes:
@@ -29,6 +31,16 @@ services:
       retries: 12
     volumes:
       - diary_db:/var/lib/postgresql
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
     restart: unless-stopped
 
 volumes:

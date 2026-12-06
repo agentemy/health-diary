@@ -29,15 +29,17 @@ public class DiaryProviders {
     private final Meals nutrition;
     private final String agent, searchUrl;
     private final ProviderHttp http;
+    private final ProductSearchCache productCache;
     private final TextGenerator generator;
     private final Deque<Instant> searches = new ArrayDeque<>();
 
     public DiaryProviders(ObjectMapper json, Measurements monitoring, Meals nutrition,
-            ProviderHttp http, TextGenerator generator,
+            ProviderHttp http, ProductSearchCache productCache, TextGenerator generator,
             @Value("${OFF_USER_AGENT:HealthDiary/1.1 (local coursework)}") String agent,
             @Value("${diary.providers.search-url:https://world.openfoodfacts.org/cgi/search.pl}") String searchUrl) {
         this.searchUrl=searchUrl;
         this.http=http;
+        this.productCache=productCache;
         this.generator=generator;
         this.json=json; this.monitoring=monitoring; this.nutrition=nutrition;
         this.agent=agent;
@@ -53,11 +55,15 @@ public class DiaryProviders {
     @GetMapping("/products")
     public List<Food> products(@RequestParam String q) {
         if (q.isBlank() || q.length()>100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        reserveSearch();
         String url=searchUrl+"?action=process&search_simple=1&json=1&page_size=24&fields=product_name,brands,nutriments&search_terms="
                 +URLEncoder.encode(q.strip(),StandardCharsets.UTF_8);
-        var data=http.send(HttpRequest.newBuilder(URI.create(url)).header("User-Agent",agent).GET());
-        if (!data.path("products").isArray()) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+        var data=productCache.find(url);
+        if (data == null) {
+            reserveSearch();
+            data=http.send(HttpRequest.newBuilder(URI.create(url)).header("User-Agent",agent).GET());
+            if (!data.path("products").isArray()) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
+            productCache.store(url, data);
+        }
         List<Food> list=new ArrayList<>();
         for (var item:data.path("products")) {
             var n=item.path("nutriments");
