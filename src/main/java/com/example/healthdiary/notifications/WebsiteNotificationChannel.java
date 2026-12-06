@@ -1,5 +1,6 @@
-package com.example.healthdiary.history;
+package com.example.healthdiary.notifications;
 
+import com.example.healthdiary.notifications.api.ReminderDue;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -15,7 +16,7 @@ class WebsiteNotificationChannel implements NotificationChannel {
     }
 
     @Override
-    public String deliver(ReminderDue event) {
+    public String deliver(ReminderDue event, String address) {
         // The persisted notice is read by the website.
         return initialStatus();
     }

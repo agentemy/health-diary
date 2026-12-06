@@ -8,11 +8,13 @@
 <form id="visitForm"><h2>Запись о визите</h2><label>Дата<input name="date" type="text" data-date="date" placeholder="ДД.ММ.ГГГГ" maxlength="10" required></label><label>Специалист<input name="doctor" maxlength="160" required></label>
 <label class="wide">Заметка<textarea name="note" maxlength="4000"></textarea></label><label>Справка или рецепт · PDF до 5 МБ<input type="file" name="file" accept="application/pdf"></label><button>Сохранить визит</button></form><div id="visits"></div>
 <h2>Напоминания о лекарствах</h2><form id="reminderForm"><label>Название<input name="medicine" maxlength="150" required></label><label>Ежедневно в<input name="time" type="time" required value="07:00"></label><label>С даты<input name="start" type="text" data-date="date" placeholder="ДД.ММ.ГГГГ" maxlength="10" required></label><label>По дату<input name="end" type="text" data-date="date" placeholder="ДД.ММ.ГГГГ" maxlength="10" required></label><button>Добавить напоминание</button></form>
-<div class="notification-settings">
-<label>Куда присылать напоминания<select id="notificationChannel" disabled><option value="WEBSITE">На сайте</option><option value="EMAIL" disabled>На почту</option></select></label>
+<form id="notificationSettings" class="notification-settings">
+<label>Куда присылать напоминания<select id="notificationChannel" disabled><option value="WEBSITE">На сайте</option><option value="EMAIL">На почту</option></select></label>
+<label id="notificationAddressField" hidden>Email для напоминаний<input id="notificationAddress" type="email" maxlength="254" autocomplete="email" disabled></label>
+<button id="saveNotificationSettings" disabled>Сохранить</button>
 <button type="button" id="reminderSound">Включить звук напоминаний</button>
-<output id="notificationChannelStatus" aria-live="polite"></output>
-</div>
+<output id="notificationChannelStatus" class="wide" aria-live="polite"></output>
+</form>
 <details class="record-list"><summary>Расписание приёма лекарств</summary><div id="reminders"></div></details>
 <details class="record-list"><summary>Последние уведомления</summary><div id="notices"></div></details>
 </section>

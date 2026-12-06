@@ -85,26 +85,45 @@ let reminderAudio;
 const pendingNotices=[];
 const reminderDialog=$('reminderDialog');
 const notificationChannel=$('notificationChannel');
+const notificationAddress=$('notificationAddress');
+const saveNotificationSettings=$('saveNotificationSettings');
 const notificationChannelStatus=$('notificationChannelStatus');
-let savedNotificationChannel;
+let smtpConfigured=false;
 
-function showNotificationChannel(preference){
-    savedNotificationChannel=preference.channel;
-    notificationChannel.value=preference.channel;
-    notificationChannel.options[1].disabled=!preference.emailAvailable;
-    notificationChannel.disabled=false;
-    notificationChannelStatus.textContent=preference.emailAvailable?'':'Почтовая доставка для этого аккаунта не настроена.';
+function updateNotificationSettings(){
+    const emailSelected=notificationChannel.value==='EMAIL';
+    $('notificationAddressField').hidden=!emailSelected;
+    notificationAddress.required=emailSelected;
+    notificationChannelStatus.textContent=emailSelected&&!smtpConfigured
+        ?'SMTP на сервере не настроен. Пока напоминания будут появляться на сайте.':'';
 }
 
-notificationChannel.onchange=async()=>{
+function showNotificationChannel(preference){
+    smtpConfigured=preference.smtpConfigured;
+    notificationChannel.value=preference.channel;
+    notificationAddress.value=preference.address;
+    notificationChannel.disabled=false;
+    notificationAddress.disabled=false;
+    saveNotificationSettings.disabled=false;
+    updateNotificationSettings();
+}
+
+notificationChannel.onchange=updateNotificationSettings;
+$('notificationSettings').onsubmit=async event=>{
+    event.preventDefault();
     notificationChannel.disabled=true;
+    notificationAddress.disabled=true;
+    saveNotificationSettings.disabled=true;
     try{
-        const preference=await request('reminders/channel','PUT',{channel:notificationChannel.value});
+        const preference=await request('reminders/channel','PUT',{
+            channel:notificationChannel.value,address:notificationAddress.value.trim()
+        });
         showNotificationChannel(preference);
-        notificationChannelStatus.textContent='Канал доставки сохранён.';
+        notificationChannelStatus.textContent='Настройки сохранены. '+notificationChannelStatus.textContent;
     }catch(error){
-        notificationChannel.value=savedNotificationChannel;
         notificationChannel.disabled=false;
+        notificationAddress.disabled=false;
+        saveNotificationSettings.disabled=false;
         notificationChannelStatus.textContent=error.message;
     }
 };

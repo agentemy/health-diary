@@ -1,8 +1,9 @@
 package com.example.healthdiary.monitoring;
 
 import com.example.healthdiary.Records;
-import com.example.healthdiary.history.ReminderDue;
-import com.example.healthdiary.integrations.TextGenerator;
+import com.example.healthdiary.shared.api.Row;
+import com.example.healthdiary.notifications.api.ReminderDue;
+import com.example.healthdiary.ai.api.TextGenerator;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.security.Principal;
@@ -48,7 +49,7 @@ public class WeeklyPlan {
     }
 
     @GetMapping
-    public List<Records.Row<Plan>> list(Principal user, @RequestParam LocalDate from) {
+    public List<Row<Plan>> list(Principal user, @RequestParam LocalDate from) {
         LocalDate until = from.plusDays(7);
         return plans.all(user.getName()).stream().filter(row -> {
             LocalDate date = row.data().time().toLocalDate();

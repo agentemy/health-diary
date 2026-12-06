@@ -1,6 +1,9 @@
 package com.example.healthdiary.history;
 
 import com.example.healthdiary.Records;
+import com.example.healthdiary.shared.api.Row;
+import com.example.healthdiary.history.HistoryQueries.Entry;
+import com.example.healthdiary.history.api.Visits.Visit;
 import java.io.IOException;
 import java.security.Principal;
 import java.time.LocalDate;
@@ -13,8 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/visits")
 public class History {
-    public record Visit(LocalDate date, String doctor, String note, boolean attached) {}
-    record Entry(Visit visit, byte[] pdf) {}
     private final HistoryQueries queries;
     private final Records<Entry> entries;
 
@@ -23,7 +24,7 @@ public class History {
         this.entries = queries.entries;
     }
 
-    @GetMapping public List<Records.Row<Visit>> list(Principal user) {
+    @GetMapping public List<Row<Visit>> list(Principal user) {
         return queries.list(user.getName());
     }
     @PostMapping public synchronized void save(Principal user, @RequestParam(required=false) UUID id,

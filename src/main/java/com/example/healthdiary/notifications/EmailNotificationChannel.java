@@ -1,5 +1,6 @@
-package com.example.healthdiary.history;
+package com.example.healthdiary.notifications;
 
+import com.example.healthdiary.notifications.api.ReminderDue;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
@@ -29,8 +30,12 @@ class EmailNotificationChannel implements NotificationChannel {
         return NotificationPreferences.Channel.EMAIL;
     }
 
-    boolean availableFor(String username) {
-        return !recipient.isBlank() && owner.equals(username) && sender.getIfAvailable() != null;
+    String defaultAddressFor(String username) {
+        return owner.equals(username) ? recipient : "";
+    }
+
+    boolean smtpConfigured() {
+        return sender.getIfAvailable() != null;
     }
 
     @Override
@@ -39,10 +44,10 @@ class EmailNotificationChannel implements NotificationChannel {
     }
 
     @Override
-    public String deliver(ReminderDue event) {
+    public String deliver(ReminderDue event, String address) {
         var message = new SimpleMailMessage();
         if (!from.isBlank()) message.setFrom(from);
-        message.setTo(recipient);
+        message.setTo(address);
         message.setSubject("Дневник здоровья");
         message.setText(event.includeDetailsInEmail() ? event.medicine()
             : "Запланировано напоминание. Подробности в личном дневнике.");

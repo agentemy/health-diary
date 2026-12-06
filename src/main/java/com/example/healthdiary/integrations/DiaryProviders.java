@@ -1,7 +1,8 @@
 package com.example.healthdiary.integrations;
 
-import com.example.healthdiary.monitoring.MonitoringQueries;
-import com.example.healthdiary.nutrition.NutritionQueries;
+import com.example.healthdiary.ai.api.TextGenerator;
+import com.example.healthdiary.monitoring.api.Measurements;
+import com.example.healthdiary.nutrition.api.Meals;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.net.URI;
@@ -24,14 +25,14 @@ public class DiaryProviders {
     public record Food(String food, double grams, double kcal, double protein, double fat, double carbs) {}
     public record Description(@NotBlank @Size(max=1000) String text) {}
     private final ObjectMapper json;
-    private final MonitoringQueries monitoring;
-    private final NutritionQueries nutrition;
+    private final Measurements monitoring;
+    private final Meals nutrition;
     private final String agent, searchUrl;
     private final ProviderHttp http;
     private final TextGenerator generator;
     private final Deque<Instant> searches = new ArrayDeque<>();
 
-    public DiaryProviders(ObjectMapper json, MonitoringQueries monitoring, NutritionQueries nutrition,
+    public DiaryProviders(ObjectMapper json, Measurements monitoring, Meals nutrition,
             ProviderHttp http, TextGenerator generator,
             @Value("${OFF_USER_AGENT:HealthDiary/1.1 (local coursework)}") String agent,
             @Value("${diary.providers.search-url:https://world.openfoodfacts.org/cgi/search.pl}") String searchUrl) {

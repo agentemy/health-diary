@@ -1,5 +1,6 @@
 package com.example.healthdiary;
 
+import com.example.healthdiary.shared.api.Row;
 import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -8,7 +9,6 @@ import tools.jackson.databind.ObjectMapper;
 
 /** A PostgreSQL collection owned by one feature. */
 public class Records<T> {
-    public record Row<T>(UUID id, T data) {}
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final String collection;

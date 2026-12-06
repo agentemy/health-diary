@@ -25,8 +25,10 @@ CREATE TABLE IF NOT EXISTS diary_notice (
 CREATE INDEX IF NOT EXISTS diary_notice_owner_time ON diary_notice (owner, shown_at DESC);
 CREATE TABLE IF NOT EXISTS diary_notification_preference (
     owner varchar(32) PRIMARY KEY REFERENCES diary_account(username) ON DELETE CASCADE,
-    channel varchar(7) NOT NULL CHECK (channel IN ('WEBSITE', 'EMAIL'))
+    channel varchar(7) NOT NULL CHECK (channel IN ('WEBSITE', 'EMAIL')),
+    email_address varchar(254)
 );
+ALTER TABLE diary_notification_preference ADD COLUMN IF NOT EXISTS email_address varchar(254);
 CREATE TABLE IF NOT EXISTS diary_nutrition_goal (
     owner varchar(32) NOT NULL REFERENCES diary_account(username) ON DELETE CASCADE,
     goal_date date NOT NULL,

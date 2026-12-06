@@ -1,16 +1,16 @@
 package com.example.healthdiary.report;
 
-import com.example.healthdiary.history.HistoryQueries;
-import com.example.healthdiary.history.RemindersQueries;
-import com.example.healthdiary.monitoring.MonitoringQueries;
-import com.example.healthdiary.nutrition.NutritionQueries;
+import com.example.healthdiary.history.api.Visits;
+import com.example.healthdiary.history.api.MedicationSchedules;
+import com.example.healthdiary.monitoring.api.Measurements;
+import com.example.healthdiary.nutrition.api.Meals;
 import java.time.LocalDate;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
 @Service
-public record ReportService(HistoryQueries history, MonitoringQueries monitoring,
-                            NutritionQueries nutrition, RemindersQueries reminders) {
+public record ReportService(Visits history, Measurements monitoring,
+                            Meals nutrition, MedicationSchedules reminders) {
     public Map<String, Object> build(String owner, LocalDate from, LocalDate to) {
         return Map.of(
             "visits", history.forPeriod(owner, from, to),
