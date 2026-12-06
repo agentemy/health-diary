@@ -2,12 +2,14 @@ package com.example.healthdiary.monitoring;
 
 import com.example.healthdiary.Records;
 import com.example.healthdiary.monitoring.domain.PlannedActivity;
+import com.example.healthdiary.monitoring.domain.PlannedActivity.Activity;
 import com.example.healthdiary.shared.api.Row;
 import com.example.healthdiary.notifications.api.ReminderDue;
 import com.example.healthdiary.ai.api.TextGenerator;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.OptionalInt;
@@ -15,7 +17,6 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
-import tools.jackson.databind.ObjectMapper;
 
 @Service
 class WeeklyPlanService {
@@ -24,18 +25,19 @@ class WeeklyPlanService {
     private final ApplicationEventPublisher events;
     private final TextGenerator generator;
 
-    WeeklyPlanService(JdbcTemplate db, ObjectMapper json, ApplicationEventPublisher events, TextGenerator generator) {
-        this.plans = new Records<>(db, json, "weekly-plan", PlannedActivity.class);
+    WeeklyPlanService(JdbcTemplate db, ApplicationEventPublisher events, TextGenerator generator) {
+        this.plans = new Records<>(db, "diary_planned_activity", "activity, starts_at, zone_id, title, calories",
+            (row, index) -> new PlannedActivity(Activity.valueOf(row.getString("activity")),
+                row.getObject("starts_at", LocalDateTime.class), row.getString("zone_id"),
+                row.getString("title"), row.getObject("calories", Integer.class)),
+            plan -> new Object[]{plan.activity().name(), plan.time(), plan.zone(), plan.title(), plan.calories()});
         this.events = events;
         this.generator = generator;
     }
 
     List<Row<PlannedActivity>> list(String owner, LocalDate from) {
-        LocalDate until = from.plusDays(7);
-        return plans.all(owner).stream().filter(row -> {
-            LocalDate date = row.data().time().toLocalDate();
-            return !date.isBefore(from) && date.isBefore(until);
-        }).toList();
+        return plans.forOwner(owner, "starts_at >= ? AND starts_at < ?", from.atStartOfDay(),
+            from.plusDays(7).atStartOfDay());
     }
 
     void save(String owner, UUID id, PlannedActivity plan) {
@@ -60,16 +62,16 @@ class WeeklyPlanService {
 
     synchronized void remind() {
         Instant now = Instant.now();
-        for (String owner : plans.owners()) {
-            for (var row : plans.all(owner)) {
-                PlannedActivity plan = row.data();
-                if (!plan.reminderDueAt(now)) continue;
-                String message = plan.displayTitle() + " в " + plan.time().format(CLOCK_TIME);
-                if (plan.workout()) message += ". Измерьте пульс до тренировки и после.";
-                events.publishEvent(new ReminderDue(owner, row.id(), plan.time().toLocalDate(),
-                    message, LocalDateTime.ofInstant(now, plan.startsAt().getZone()), true));
-            }
+        LocalDateTime utc = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
+        // Bound the SQL scan, then apply the exact window in each activity's time zone.
+        for (var row : plans.scheduledCandidates("starts_at >= ? AND starts_at < ?",
+                utc.minusDays(2), utc.plusDays(2))) {
+            PlannedActivity plan = row.data();
+            if (!plan.reminderDueAt(now)) continue;
+            String message = plan.displayTitle() + " в " + plan.time().format(CLOCK_TIME);
+            if (plan.workout()) message += ". Измерьте пульс до тренировки и после.";
+            events.publishEvent(new ReminderDue(row.owner(), row.id(), plan.time().toLocalDate(),
+                message, LocalDateTime.ofInstant(now, plan.startsAt().getZone()), ReminderDue.Source.PLANNED_ACTIVITY));
         }
     }
-
 }

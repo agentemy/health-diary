@@ -37,11 +37,14 @@ public class Reminders {
         schedules.remove(p.getName(),id);
     }
     @Scheduled(fixedDelay=5000) public synchronized void tick(){
-        for(String owner:schedules.owners()) for(var row:schedules.all(owner)){
-            var s=row.data(); var now=ZonedDateTime.now(ZoneId.of(s.zone())); var day=now.toLocalDate();
+        Instant instant = Instant.now();
+        LocalDate utcDate = LocalDate.ofInstant(instant, ZoneOffset.UTC);
+        for(var row : schedules.scheduledCandidates("start_date <= ? AND end_date >= ?",
+                utcDate.plusDays(1), utcDate.minusDays(1))){
+            var s=row.data(); var now=instant.atZone(ZoneId.of(s.zone())); var day=now.toLocalDate();
             if(day.isBefore(s.start()) || day.isAfter(s.end())
                 || !now.toLocalTime().truncatedTo(java.time.temporal.ChronoUnit.MINUTES).equals(s.time().withSecond(0).withNano(0))) continue;
-            events.publishEvent(new ReminderDue(owner, row.id(), day, s.medicine(), now.toLocalDateTime()));
+            events.publishEvent(new ReminderDue(row.owner(), row.id(), day, s.medicine(), now.toLocalDateTime()));
         }
     }
 }

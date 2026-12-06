@@ -3,15 +3,6 @@ CREATE TABLE IF NOT EXISTS diary_account (
     password_hash varchar(100) NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS diary_record (
-    owner varchar(32) NOT NULL REFERENCES diary_account (username),
-    collection varchar(32) NOT NULL,
-    id uuid NOT NULL,
-    position bigint GENERATED ALWAYS AS IDENTITY,
-    payload text NOT NULL,
-    PRIMARY KEY (owner, collection, id)
-);
-
 CREATE TABLE IF NOT EXISTS diary_notice (
     owner varchar(32) NOT NULL REFERENCES diary_account (username),
     schedule_id uuid NOT NULL,

@@ -37,10 +37,21 @@ class ReminderNotifications {
         var channel = channels.stream().filter(candidate -> candidate.channel() == preference.effectiveChannel())
             .findFirst().orElseThrow();
         String initialStatus = channel.initialStatus();
+        String source = switch (event.source()) {
+            case MEDICATION_SCHEDULE -> """
+                SELECT owner, id, ?, ?, ?, ?, id, NULL FROM diary_medication_schedule
+                WHERE owner = ? AND id = ? FOR KEY SHARE
+                """;
+            case PLANNED_ACTIVITY -> """
+                SELECT owner, id, ?, ?, ?, ?, NULL, id FROM diary_planned_activity
+                WHERE owner = ? AND id = ? FOR KEY SHARE
+                """;
+        };
         int inserted = db.update("""
-            INSERT INTO diary_notice (owner, schedule_id, due_date, medicine, shown_at, delivery)
-            VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
-            """, owner, event.scheduleId(), day, event.medicine(), event.shownAt(), initialStatus);
+            INSERT INTO diary_notice (owner, schedule_id, due_date, medicine, shown_at, delivery,
+                                      medication_schedule_id, planned_activity_id)
+            """ + source + "ON CONFLICT DO NOTHING", day, event.medicine(), event.shownAt(), initialStatus,
+            owner, event.scheduleId());
         if (inserted == 0) return;
         String delivery = channel.deliver(event, preference.address());
         if (!initialStatus.equals(delivery)) {

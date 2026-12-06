@@ -47,7 +47,7 @@ class ModuleBoundariesTest {
             }
             if (source.equals(target)) continue;
             graph.computeIfAbsent(source, ignored -> new HashSet<>()).add(target);
-            boolean sharedStorage = edge.to().equals(BASE + "Records");
+            boolean sharedStorage = targetType.equals(BASE + "Records");
             if (!sharedStorage && !edge.to().startsWith(BASE + target + ".api.")) {
                 violations.add("Dependency on module implementation: " + edge);
             }
