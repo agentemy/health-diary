@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: healthdiary-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /login
+    envVars:
+      - key: SERVER_ADDRESS
+        value: 0.0.0.0
+      - key: SERVER_PORT
+        value: "10000"
+      - key: SERVER_FORWARD_HEADERS_STRATEGY
+        value: framework
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx256m -XX:ActiveProcessorCount=2"
+      - key: DIARY_DB_URL
+        sync: false
+      - key: DIARY_DB_USER
+        sync: false
+      - key: DIARY_DB_PASSWORD
+        sync: false
+      - key: DIARY_PRODUCT_CACHE_ENABLED
+        value: "true"
+      - key: SPRING_DATA_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: healthdiary-demo-cache
+          property: connectionString
+
+  - type: keyvalue
+    name: healthdiary-demo-cache
+    plan: free
+    region: frankfurt
+    ipAllowList: []
