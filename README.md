@@ -4,6 +4,14 @@
 
 ## Запуск
 
+### Docker Compose
+
+1. Создайте `.env` по образцу `.env.example` и задайте `DIARY_DB_PASSWORD`. Для GigaChat укажите `GIGACHAT_AUTH_KEY` и положите корневой сертификат НУЦ Минцифры с именем `Russian_Trusted_Root_CA.cer` в `docker/certs`. Для отправки писем заполните переменные SMTP в `.env`.
+2. Запустите `docker compose up --build -d` и откройте `http://localhost:8080`. Если порт занят, задайте другой в `DIARY_PORT`.
+3. Для остановки выполните `docker compose down`. PostgreSQL хранит данные в томе `diary_db`. При первом запуске контейнер создаёт отдельную пустую базу. Данные из PostgreSQL, установленного на компьютере, переносятся отдельно.
+
+### Локальный запуск без Docker
+
 В PostgreSQL создайте отдельную роль и базу. Например, в `psql` под администратором PostgreSQL выполните:
 
 ```sql
