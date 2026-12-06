@@ -1,0 +1,76 @@
+name: HealthDiary CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Maven tests with PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: health_diary
+          POSTGRES_USER: health_diary
+          POSTGRES_PASSWORD: ci-only-healthdiary
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U health_diary -d health_diary"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run Maven verification
+        env:
+          DIARY_DB_URL: jdbc:postgresql://127.0.0.1:${{ job.services.postgres.ports[5432] }}/health_diary
+          DIARY_DB_USER: health_diary
+          DIARY_DB_PASSWORD: ci-only-healthdiary
+        run: sh ./mvnw --batch-mode --no-transfer-progress verify
+
+  compose:
+    name: Docker Compose smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Configure temporary database
+        run: |
+          umask 077
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          printf 'DIARY_DB_PASSWORD=%s\n' "$password" > .env
+      - name: Build and start app, PostgreSQL and Redis
+        run: docker compose --project-name healthdiary-ci up --build --wait --wait-timeout 60
+      - name: Verify the HTTP API and Redis
+        run: |
+          node .github/scripts/compose-smoke.mjs
+          test "$(docker compose --project-name healthdiary-ci exec -T redis redis-cli ping)" = PONG
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose --project-name healthdiary-ci logs --tail 100
+      - name: Remove temporary containers and database
+        if: always()
+        run: |
+          if [ -f .env ]; then
+            docker compose --project-name healthdiary-ci down --volumes
+          fi
